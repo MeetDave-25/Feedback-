@@ -92,7 +92,7 @@
   <script>
     const $ = (s) => document.querySelector(s);
     const form = $("#form"), status = $("#status"), btn = $("#send");
-    const db = window.NOTES;
+    const SHEET_URL = (window.SHEET_URL || "").trim();
 
     $("#opinion").addEventListener("input", (e) => { $("#count").textContent = `${e.target.value.length} / 2000`; });
     form.addEventListener("input", () => { if (status.classList.contains("err")) { status.textContent = ""; status.classList.remove("err"); } });
@@ -108,35 +108,26 @@
       if (!name) { status.textContent = "please enter your name"; $("#name").focus(); return; }
       if (!opinion) { status.textContent = "please write your opinion"; $("#opinion").focus(); return; }
       status.classList.remove("err");
-      status.textContent = "saving…";
-      btn.disabled = true;
-      const entry = { seat, name, rating: r ? Number(r.value) : null, opinion };
-
-      // 1) always keep a copy on this device (read it on data.html)
-      try {
-        const all = JSON.parse(localStorage.getItem("feedback") || "[]");
-        all.push({ ...entry, created_at: new Date().toISOString() });
-        localStorage.setItem("feedback", JSON.stringify(all));
-      } catch {
+      if (!SHEET_URL) {
         status.classList.add("err");
-        status.textContent = "couldn't save on this device — is private browsing on?";
-        btn.disabled = false;
+        status.textContent = "form isn't connected to the Google Sheet yet (see README)";
         return;
       }
-
-      // 2) also send it to Supabase if that is set up; a failure here is ignored
-      if (db?.url) {
-        fetch(`${db.url}/rest/v1/feedback`, {
+      status.textContent = "sending…";
+      btn.disabled = true;
+      try {
+        // Plain form post: Google Apps Script accepts it without a CORS preflight.
+        // "no-cors" means the reply can't be read, so only a network error counts as failure.
+        await fetch(SHEET_URL, {
           method: "POST",
-          headers: {
-            apikey: db.anonKey,
-            Authorization: `Bearer ${db.anonKey}`,
-            "Content-Type": "application/json",
-            Prefer: "return=minimal",
-          },
-          body: JSON.stringify(entry),
-          keepalive: true,
-        }).catch(() => {});
+          mode: "no-cors",
+          body: new URLSearchParams({ seat, name, rating: r ? r.value : "", opinion }),
+        });
+      } catch {
+        status.classList.add("err");
+        status.textContent = "couldn't send — check your internet and try again";
+        btn.disabled = false;
+        return;
       }
 
       form.reset();
