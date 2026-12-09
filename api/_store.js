@@ -1,61 +1,43 @@
 // Shared helpers for the API routes. Files starting with "_" are not routes on Vercel.
-// Answers live in this Vercel project's Blob store: one small JSON file per answer,
-// so two people submitting at once never overwrite each other.
-import { put, list, get, del } from "@vercel/blob";
+// Answers are stored in a Neon Postgres database. The connection string is read from the
+// DATABASE_URL environment variable in Vercel; it is never written in the code.
+import { neon } from "@neondatabase/serverless";
 import { createHash, timingSafeEqual } from "node:crypto";
 
-const PREFIX = "feedback/";
+let sql;
+let ready;
 
-// The store is meant to be Private; a Public store also works.
-async function eitherAccess(fn) {
-  try { return await fn("private"); }
-  catch (err) {
-    if (/access/i.test(String(err?.message))) return fn("public");
-    throw err;
-  }
+// Connects and creates the table the first time it is needed.
+function db() {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL missing");
+  sql ??= neon(process.env.DATABASE_URL);
+  ready ??= sql`
+    create table if not exists feedback (
+      id bigserial primary key,
+      created_at timestamptz not null default now(),
+      seat text not null check (char_length(seat) between 1 and 20),
+      name text not null check (char_length(name) between 1 and 60),
+      rating smallint check (rating between 1 and 5),
+      opinion text not null check (char_length(opinion) between 1 and 2000)
+    )`.catch((err) => { ready = undefined; throw err; });
+  return ready.then(() => sql);
 }
 
-export async function saveAnswer(answer) {
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  await eitherAccess((access) =>
-    put(`${PREFIX}${id}.json`, JSON.stringify(answer), {
-      access, contentType: "application/json", addRandomSuffix: true,
-    }),
-  );
-}
-
-async function allBlobs() {
-  const blobs = [];
-  let cursor;
-  do {
-    const page = await list({ prefix: PREFIX, cursor, limit: 1000 });
-    blobs.push(...page.blobs);
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-  return blobs;
-}
-
-async function readOne(url) {
-  const res = await eitherAccess((access) => get(url, { access, useCache: false }));
-  if (!res?.stream) return null;
-  try { return JSON.parse(await new Response(res.stream).text()); } catch { return null; }
+export async function saveAnswer({ seat, name, rating, opinion }) {
+  const q = await db();
+  await q`insert into feedback (seat, name, rating, opinion) values (${seat}, ${name}, ${rating}, ${opinion})`;
 }
 
 // Every answer, oldest first.
 export async function readAnswers() {
-  const blobs = await allBlobs();
-  const out = [];
-  for (let i = 0; i < blobs.length; i += 20) {
-    const batch = await Promise.all(blobs.slice(i, i + 20).map((b) => readOne(b.url)));
-    out.push(...batch.filter(Boolean));
-  }
-  return out.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const q = await db();
+  return q`select seat, name, rating, opinion, created_at from feedback order by created_at, id`;
 }
 
 export async function deleteAnswers() {
-  const urls = (await allBlobs()).map((b) => b.url);
-  for (let i = 0; i < urls.length; i += 500) await del(urls.slice(i, i + 500));
-  return urls.length;
+  const q = await db();
+  const rows = await q`delete from feedback returning id`;
+  return rows.length;
 }
 
 // Admin check: the password is the ADMIN_PASSWORD environment variable in Vercel.
@@ -77,8 +59,8 @@ export function isAdmin(req, res) {
 
 export function storeError(res, err) {
   console.error(err);
-  const msg = /token|BLOB_READ_WRITE/i.test(String(err?.message))
-    ? "Storage isn't connected: Vercel → Storage → create a Blob store and connect it to this project, then redeploy."
+  const msg = /DATABASE_URL missing/.test(String(err?.message))
+    ? "Database isn't connected: add DATABASE_URL in Vercel → Settings → Environment Variables, then redeploy."
     : "Server error, try again";
   res.status(500).json({ error: msg });
 }

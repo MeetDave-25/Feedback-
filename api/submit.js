@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!seat || !name || !opinion) return res.status(400).json({ error: "Seat number, name and opinion are required" });
 
   try {
-    await saveAnswer({ seat, name, rating, opinion, created_at: new Date().toISOString() });
+    await saveAnswer({ seat, name, rating, opinion });
     res.status(200).json({ ok: true });
   } catch (err) {
     storeError(res, err);
