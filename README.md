@@ -7,7 +7,7 @@ the project's own storage (Vercel Blob), and you download them as an **Excel fil
 | Page | |
 |---|---|
 | `/` | The form people fill in (share this link) |
-| `/admin.html` | Your page: see all answers, **download excel**, delete all. Needs the admin password. |
+| `/admin` | Your page: see all answers, **download excel**, delete all. Needs the admin password. |
 
 ## Setup on Vercel (one time, ~3 minutes)
 
@@ -17,11 +17,11 @@ the project's own storage (Vercel Blob), and you download them as an **Excel fil
    `ADMIN_PASSWORD` = a password you choose → **Save**.
 3. **Redeploy**: project → **Deployments** → ⋯ on the latest → **Redeploy** (needed after steps 1–2).
 
-Then open `/admin.html`, type the password, and you'll see the answers.
+Then open `/admin`, type the password, and you'll see the answers.
 
 ## After all responses
 
-`/admin.html` → **download excel** gives `calling-system-feedback-<date>.xlsx` with
+`/admin` → **download excel** gives `calling-system-feedback-<date>.xlsx` with
 No., Date & Time (India time), Seat No., Name, Rating, Opinion, and the average rating.
 **delete all** clears the answers for the next session (download first; it can't be undone).
 
