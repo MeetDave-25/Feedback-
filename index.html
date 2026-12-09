@@ -88,11 +88,9 @@
     </div>
   </main>
 
-  <script src="config.js"></script>
   <script>
     const $ = (s) => document.querySelector(s);
     const form = $("#form"), status = $("#status"), btn = $("#send");
-    const SHEET_URL = (window.SHEET_URL || "").trim();
 
     $("#opinion").addEventListener("input", (e) => { $("#count").textContent = `${e.target.value.length} / 2000`; });
     form.addEventListener("input", () => { if (status.classList.contains("err")) { status.textContent = ""; status.classList.remove("err"); } });
@@ -108,24 +106,18 @@
       if (!name) { status.textContent = "please enter your name"; $("#name").focus(); return; }
       if (!opinion) { status.textContent = "please write your opinion"; $("#opinion").focus(); return; }
       status.classList.remove("err");
-      if (!SHEET_URL) {
-        status.classList.add("err");
-        status.textContent = "form isn't connected to the Google Sheet yet (see README)";
-        return;
-      }
       status.textContent = "sending…";
       btn.disabled = true;
       try {
-        // Plain form post: Google Apps Script accepts it without a CORS preflight.
-        // "no-cors" means the reply can't be read, so only a network error counts as failure.
-        await fetch(SHEET_URL, {
+        const res = await fetch("/api/submit", {
           method: "POST",
-          mode: "no-cors",
-          body: new URLSearchParams({ seat, name, rating: r ? r.value : "", opinion }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seat, name, rating: r ? Number(r.value) : null, opinion }),
         });
-      } catch {
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      } catch (err) {
         status.classList.add("err");
-        status.textContent = "couldn't send — check your internet and try again";
+        status.textContent = err?.message || "couldn't send — check your internet and try again";
         btn.disabled = false;
         return;
       }

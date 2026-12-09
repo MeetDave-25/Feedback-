@@ -1,33 +1,32 @@
 # ✎ Calling System — feedback form
 
-A simple feedback form for the **Calling System**: **seat number**, **name**, an optional 1–5 star
-**rating** and **your opinion about the system**. No database: every answer goes straight into a
-**Google Sheet** in your Google account, which you can download as Excel any time.
+A feedback form for the **Calling System**: **seat number**, **name**, an optional 1–5 star **rating**
+and **your opinion about the system**. Everything stays inside this Vercel project: answers are saved in
+the project's own storage (Vercel Blob), and you download them as an **Excel file** from the admin page.
 
-## Setup (one time, ~5 minutes)
+| Page | |
+|---|---|
+| `/` | The form people fill in (share this link) |
+| `/admin.html` | Your page: see all answers, **download excel**, delete all. Needs the admin password. |
 
-1. Go to **sheets.google.com** and create a blank sheet. Name it e.g. *Calling System Feedback*.
-2. In the sheet: **Extensions → Apps Script**. Delete the code you see, paste everything from
-   `google-apps-script.js`, and click **Save** (💾).
-3. Click **Deploy → New deployment**. Click the ⚙ next to "Select type" and pick **Web app**.
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-   - Click **Deploy**, then **Authorize access**, choose your Google account.
-     If you see "Google hasn't verified this app": **Advanced → Go to (project) (unsafe) → Allow**
-     (it's your own script, only writing to your own sheet).
-4. Copy the **Web app URL** (ends with `/exec`).
-5. Open `config.js` and paste it between the quotes:
-   `window.SHEET_URL = "https://script.google.com/macros/s/.../exec";`
-6. Commit / redeploy the site (Vercel updates by itself if it's linked to this repo).
+## Setup on Vercel (one time, ~3 minutes)
 
-Check: open the `/exec` URL in a browser; it should say *Calling System feedback is connected ✓*.
-Then fill in the form once, and a **Feedback** tab with your answer appears in the sheet.
+1. **Storage**: Vercel → your project → **Storage** → **Create** → **Blob** → name it (e.g. `feedback`),
+   choose **Private** access if asked → **Create** → **Connect** to this project (all environments).
+2. **Password**: project → **Settings → Environment Variables** → add
+   `ADMIN_PASSWORD` = a password you choose → **Save**.
+3. **Redeploy**: project → **Deployments** → ⋯ on the latest → **Redeploy** (needed after steps 1–2).
 
-## Get the Excel file
+Then open `/admin.html`, type the password, and you'll see the answers.
 
-Open the Google Sheet → **File → Download → Microsoft Excel (.xlsx)**.
+## After all responses
 
-Only people you share the Google Sheet with can see the answers; the form can only add rows.
+`/admin.html` → **download excel** gives `calling-system-feedback-<date>.xlsx` with
+No., Date & Time (India time), Seat No., Name, Rating, Opinion, and the average rating.
+**delete all** clears the answers for the next session (download first; it can't be undone).
 
-If you change the Apps Script code later: **Deploy → Manage deployments → ✏ → Version: New version → Deploy**
-(the URL stays the same).
+## Files
+
+- `index.html`, `admin.html`, `style.css`: the pages
+- `api/submit.js`: saves one answer · `api/responses.js`: lists / deletes · `api/export.js`: builds the Excel file
+- `api/_store.js`: storage and password helpers

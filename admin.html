@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Calling System · responses</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>▦</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .page { max-width: 980px; margin: 0 auto; padding: 72px 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+    .tools { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .tools input { font: inherit; font-size: 13px; padding: 10px 12px; min-width: 220px; border: 1.5px solid var(--ink); border-radius: 2px; background: #fff; outline: 0; }
+    .status { font-size: 12px; color: var(--ink-soft); min-height: 18px; }
+    .status.err { color: var(--rose); }
+    .scroll { width: 100%; overflow-x: auto; background: #fff; border: 1.5px solid var(--ink); box-shadow: 5px 5px 0 var(--sky); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); background: var(--paper); }
+    td.op { white-space: pre-wrap; word-break: break-word; min-width: 240px; }
+    td.stars { color: #d9a400; white-space: nowrap; }
+    td.date { white-space: nowrap; color: var(--ink-soft); font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    .empty { padding: 28px; color: var(--ink-soft); text-align: center; }
+    .btn.danger:hover { background: var(--rose); border-color: var(--rose); }
+  </style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="top">
+    <span class="mark">▦ calling system · responses</span>
+    <a class="sound" href="/">← form</a>
+  </header>
+
+  <main class="page">
+    <p class="label">admin</p>
+    <h1 class="h2">responses</h1>
+
+    <form class="tools" id="login">
+      <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" required />
+      <button class="btn" type="submit">open ✿</button>
+    </form>
+
+    <p class="status" id="status"></p>
+
+    <div class="tools hidden" id="tools">
+      <input type="search" id="q" placeholder="search seat no. or name" />
+      <button class="btn" type="button" id="excel">download excel ⤓</button>
+      <button class="btn ghost" type="button" id="refresh">refresh</button>
+      <button class="btn ghost danger" type="button" id="clear">delete all</button>
+    </div>
+
+    <div class="scroll hidden" id="tableWrap">
+      <table>
+        <thead><tr><th>#</th><th>seat no.</th><th>name</th><th>rating</th><th>opinion</th><th>date</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const status = $("#status");
+    let pw = "", answers = [];
+
+    const say = (text, err) => { status.textContent = text; status.classList.toggle("err", !!err); };
+    const td = (text, cls) => Object.assign(document.createElement("td"), { textContent: text ?? "", className: cls || "" });
+
+    async function api(path, method = "GET") {
+      const res = await fetch(path, { method, headers: { "x-admin-password": pw } });
+      if (!res.ok) {
+        const msg = (await res.json().catch(() => ({}))).error || `error ${res.status}`;
+        if (res.status === 401) { try { sessionStorage.removeItem("adminPw"); } catch {} showLogin(); }
+        throw new Error(msg);
+      }
+      return res;
+    }
+
+    function showLogin() {
+      $("#login").classList.remove("hidden");
+      $("#tools").classList.add("hidden");
+      $("#tableWrap").classList.add("hidden");
+    }
+
+    async function load() {
+      say("loading…");
+      try {
+        answers = await (await api("/api/responses")).json();
+        try { sessionStorage.setItem("adminPw", pw); } catch {}
+        $("#login").classList.add("hidden");
+        $("#tools").classList.remove("hidden");
+        $("#tableWrap").classList.remove("hidden");
+        render();
+      } catch (err) { say(err.message, true); }
+    }
+
+    function render() {
+      const rated = answers.filter((a) => a.rating);
+      const avg = rated.length ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1) : null;
+      say(answers.length ? `${answers.length} response${answers.length > 1 ? "s" : ""}${avg ? ` · average ${avg} ★` : ""}` : "no responses yet");
+      const q = $("#q").value.trim().toLowerCase();
+      const rows = answers.map((a, i) => ({ ...a, n: i + 1 }))
+        .filter((a) => !q || `${a.seat} ${a.name}`.toLowerCase().includes(q))
+        .reverse();
+      if (!rows.length) {
+        const cell = td(answers.length ? "no match" : "no responses yet", "empty");
+        cell.colSpan = 6;
+        const tr = document.createElement("tr"); tr.append(cell);
+        $("#rows").replaceChildren(tr);
+        return;
+      }
+      $("#rows").replaceChildren(...rows.map((a) => {
+        const tr = document.createElement("tr");
+        tr.append(td(a.n), td(a.seat), td(a.name),
+          td(a.rating ? "★".repeat(a.rating) + "☆".repeat(5 - a.rating) : "—", "stars"),
+          td(a.opinion, "op"), td(new Date(a.created_at).toLocaleString(), "date"));
+        return tr;
+      }));
+    }
+
+    async function downloadExcel() {
+      const btn = $("#excel");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/export");
+        const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "calling-system-feedback.xlsx";
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(await res.blob());
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch (err) { say(err.message, true); }
+      finally { btn.disabled = false; }
+    }
+
+    async function clearAll() {
+      if (!answers.length) return;
+      if (!confirm(`Delete all ${answers.length} responses?\nDownload the Excel file first — this can't be undone.`)) return;
+      if (prompt('Type DELETE to confirm') !== "DELETE") return;
+      say("deleting…");
+      try { await api("/api/responses", "DELETE"); await load(); }
+      catch (err) { say(err.message, true); }
+    }
+
+    $("#login").addEventListener("submit", (e) => { e.preventDefault(); pw = $("#pw").value; load(); });
+    $("#q").addEventListener("input", render);
+    $("#excel").addEventListener("click", downloadExcel);
+    $("#refresh").addEventListener("click", load);
+    $("#clear").addEventListener("click", clearAll);
+    try { const saved = sessionStorage.getItem("adminPw"); if (saved) { pw = saved; load(); } } catch {}
+  </script>
+</body>
+</html>

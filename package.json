@@ -1,0 +1,10 @@
+{
+  "name": "calling-system-feedback",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0",
+    "exceljs": "^4.4.0"
+  }
+}
