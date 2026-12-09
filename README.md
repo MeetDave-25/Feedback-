@@ -1,6 +1,6 @@
-# ✎ Feedback form
+# ✎ Calling System — feedback form
 
-A simple feedback form: **seat number**, **name**, an optional 1–5 star **rating** and
+A simple feedback form for the **Calling System**: **seat number**, **name**, an optional 1–5 star **rating** and
 **your opinion about the system**. No build step, plain HTML.
 
 | Page | What it does |

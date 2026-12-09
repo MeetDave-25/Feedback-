@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>feedback inbox</title>
+  <title>Calling System · feedback inbox</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✎</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +29,7 @@
 <body>
   <div class="grain" aria-hidden="true"></div>
   <header class="top">
-    <span class="mark">✎ feedback inbox</span>
+    <span class="mark">✎ calling system · inbox</span>
     <a class="sound" href="index.html">← form</a>
   </header>
 
@@ -112,7 +112,7 @@
         .concat(rows.map((r) => [r.seat, r.name, r.rating, r.opinion, r.created_at].map(q).join(",")));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" }));
-      a.download = "feedback.csv";
+      a.download = "calling-system-feedback.csv";
       a.click();
       URL.revokeObjectURL(a.href);
     }
